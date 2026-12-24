@@ -111,6 +111,10 @@
       "_browser\\.js"
     ],
     "testEnvironment": "node",
+    "reporters": [
+      "default",
+      "<rootDir>/scripts/jest-skipped-reporter.js"
+    ],
     "setupFilesAfterEnv": [
       "<rootDir>/test/testSetupFile.js"
     ],

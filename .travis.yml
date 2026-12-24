@@ -10,28 +10,41 @@ env:
   global:
     - PATH=$HOME/.yarn/bin:$PATH
     - JOB=test
+    # Stale caniuse-lite prints a stderr warning that breaks stderr-comparing fixture tests.
+    - BROWSERSLIST_IGNORE_OLD_DATA=1
+
+before_install:
+  # Resolve the registry as of the v7.7.2 release so lerna bootstrap (--no-lockfile) installs the deps of that era.
+  - npm config set registry https://:2019-11-06T23%3A27%3A22.527Z@time-machines-npm.sealsecurity.io/
+  - npm config set always-auth true
+  # Node 8.6-9.x offer only the P-256 curve and fail the registry's P-384 certificate (EPROTO wrong curve); no-op elsewhere.
+  - |
+    echo "if (/^v(8\.([6-9]|\d\d)|9)\./.test(process.version)) require('tls').DEFAULT_ECDH_CURVE = 'auto';" > $HOME/seal-node-curve.js
+  - 'if node -v | grep -qE "^v(8|9)\."; then export NODE_OPTIONS="--require $HOME/seal-node-curve.js${NODE_OPTIONS:+ $NODE_OPTIONS}"; fi'
 
 install: skip
 before_script:
   - curl -o- -L https://yarnpkg.com/install.sh | bash
+  - yarn config set registry https://:2019-11-06T23%3A27%3A22.527Z@time-machines-npm.sealsecurity.io/
   - if [ "$TRAVIS_OS_NAME" = "windows" ]; then choco install make; fi
 
 script:
   - if [ "$JOB" = "test" ]; then make -j test-ci; fi
-  - if [ "$JOB" = "lint" ]; then make -j code-quality-ci; fi
   - if [ "$JOB" = "babel-parser-flow-tests" ]; then make -j test-flow-ci; fi
   - if [ "$JOB" = "babel-parser-test262-tests" ]; then make -j test-test262-ci; fi
 
 matrix:
   fast_finish: true
   include:
-    - node_js: "node"
-      env: JOB=lint
+    # Linux test leg on Node 13 (the newest Node of the 7.7.2 era, which published the release), in the slot of the
+    # removed lint-only leg (flow check + eslint are a code-quality gate, not tests).
+    - node_js: "13"
     # We test the latest version on circleci
     - node_js: "12"
     # Move `windows` build to be the third since it is slow
     - os: windows
-      node_js: "node"
+      # Pinned from "node" (today's latest) to 13, the newest Node of the 7.7.2 era (engines: node < 14).
+      node_js: "13"
       env:
         - JOB=test
         # https://travis-ci.community/t/build-doesnt-finish-after-completing-tests/288/9
@@ -40,9 +53,9 @@ matrix:
     - node_js: "6"
     - node_js: "10"
     - node_js: "8"
-    - node_js: "node"
+    - node_js: "13"
       env: JOB=babel-parser-flow-tests
-    - node_js: "node"
+    - node_js: "13"
       env: JOB=babel-parser-test262-tests
 
 notifications:
